@@ -1,0 +1,12 @@
+# 本地用户数据与构建产物
+青途用户数据/
+edge-profile/
+*用户数据*
+*.zip
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 部署密钥
+deploy/.env
