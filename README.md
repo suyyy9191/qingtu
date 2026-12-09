@@ -10,13 +10,9 @@
 
 ## 在线预览
 
-部署到 GitHub Pages 后，地址会类似：
+**https://suyyy9191.github.io/qingtu/**
 
-```text
-https://<你的用户名>.github.io/qingtu/
-```
-
-（部署完成后把这里替换成实际地址）
+GitHub 仓库：https://github.com/suyyy9191/qingtu
 
 ![总览](docs/dashboard.png)
 
