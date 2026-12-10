@@ -4,9 +4,25 @@
 
 > 把大学四年，长成一张看得见的图。
 
+## ⬇ 下载 Windows 版
+
+**[下载青途 Windows 安装包（约 1 MB）](https://github.com/suyyy9191/qingtu/releases/latest/download/QingTu-Setup.exe)**
+
+双击运行即可，不需要 Python、Node.js、数据库或服务器，也不需要管理员权限。
+
+- 自动安装到 `D:\QingTu`；没有 D 盘时安装到当前用户目录
+- 自动创建桌面快捷方式「青途 Windows 版」
+- 事件、附件保存在安装目录的 `青途用户数据` 中
+- 首次运行如遇 Windows SmartScreen，点击「更多信息 → 仍要运行」即可
+- 不想安装？直接使用 [网页版](https://suyyy9191.github.io/qingtu/)，功能一致
+
+安装说明页：[download.html](download.html)
+
+---
+
 青途是一款面向在校大学生的个人成长知识沉淀与可视化管理工具。课程、竞赛、科研、实习、学生工作、荣誉、技能与生活经历统一收进一个知识库，自动生成成长总表、鱼骨图、能力网格、雷达图、热力图与关系网络。
 
-这是一个**纯前端、本地优先**的静态网站：不需要后端、不需要构建、不需要注册。所有用户数据保存在各自浏览器中。
+这是一个**纯前端、本地优先**的应用：不需要后端、不需要构建、不需要注册。所有用户数据保存在各自浏览器或本地安装目录中。
 
 ## 在线预览
 
@@ -38,14 +54,20 @@ GitHub 仓库：https://github.com/suyyy9191/qingtu
 
 ## 快速开始
 
-直接打开 `index.html` 即可，或启动任意静态服务器：
+### Windows 用户（推荐）
+
+下载并双击安装包即可，见上方「下载 Windows 版」。不需要 Python、Node.js 或任何配置。
+
+### 网页版 / 开发者
+
+直接打开 `index.html` 即可；也可以使用任意静态服务器，例如：
 
 ```bash
-python -m http.server 8080
-# 访问 http://127.0.0.1:8080
+npx serve .
+# 访问终端提示的地址
 ```
 
-也可以使用 VS Code Live Server、`npx serve` 等工具。
+也可以使用 VS Code Live Server。不要用 `file://` 打开后录入正式数据，换成网址访问数据会更稳定。
 
 ## 部署到 GitHub Pages
 
