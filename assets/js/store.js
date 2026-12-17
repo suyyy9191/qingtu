@@ -446,6 +446,21 @@ window.KB = window.KB || {};
       if (t) t.links = (t.links || []).filter(function (l) { return l.targetId !== fromId; });
       this.save();
     },
+    setLinkRelation: function (fromId, targetId, relation) {
+      let changed = false;
+      const ev = this.event(fromId);
+      if (ev) {
+        const link = (ev.links || []).find(function (l) { return l.targetId === targetId; });
+        if (link && link.relation !== relation) { link.relation = relation; changed = true; }
+      }
+      const target = this.event(targetId);
+      if (target) {
+        const back = (target.links || []).find(function (l) { return l.targetId === fromId; });
+        if (back && back.relation !== relation) { back.relation = relation; changed = true; }
+      }
+      if (changed) this.save();
+      return changed;
+    },
 
     /* ---------------- attachments ---------------- */
     saveAttachment: async function (file) {

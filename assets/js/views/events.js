@@ -539,7 +539,6 @@ window.KB = window.KB || {};
             draft.fields = {};
             body.innerHTML = bodyHTML();
             bind();
-            renderTagEditor(); renderFiles(); renderLinks();
             U.toast('已切换到「' + S().category(id).name + '」');
           });
         });
@@ -625,8 +624,7 @@ window.KB = window.KB || {};
           body.querySelector('#ed-rel-results').innerHTML = '';
           renderLinks(); bindLinkActions();
         });
-        bindLinkActions();
-        renderTagEditor(); renderFiles(); bindUnfile(); renderLinks();
+        renderTagEditor(); renderFiles(); bindUnfile(); renderLinks(); bindLinkActions();
         const ocrBtn = body.querySelector('#ed-ocr');
         if (ocrBtn) ocrBtn.addEventListener('click', function () { self.openOCR(draft, function (patch) { applyOCR(patch); }); });
       }
@@ -747,7 +745,9 @@ window.KB = window.KB || {};
         const current = (ev.links || []).map(function (l) { return l.targetId; });
         current.forEach(function (tid) { if (desired.indexOf(tid) < 0) S().removeLink(id, tid); });
         links.forEach(function (l) {
-          if (current.indexOf(l.targetId) < 0) S().addLink(id, l.targetId, l.relation);
+          const existingLink = (S().event(id).links || []).find(function (x) { return x.targetId === l.targetId; });
+          if (!existingLink) S().addLink(id, l.targetId, l.relation);
+          else if (existingLink.relation !== l.relation) S().setLinkRelation(id, l.targetId, l.relation);
         });
       }
 
