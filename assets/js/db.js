@@ -16,6 +16,7 @@ window.KB = window.KB || {};
     db: null,
     _memoryState: null,
     _memoryFiles: {},
+    _memoryMeta: {},
 
     init: function () {
       const self = this;
@@ -107,6 +108,66 @@ window.KB = window.KB || {};
         }
       }
       this._memoryState = state;
+      return Promise.resolve(true);
+    },
+
+    getMeta: function (key) {
+      const self = this;
+      if (this.mode === 'idb') {
+        return new Promise(function (resolve) {
+          try {
+            const req = self._tx('kv', 'readonly').get(key);
+            req.onsuccess = function () { resolve(req.result === undefined ? null : req.result); };
+            req.onerror = function () { resolve(null); };
+          } catch (e) { resolve(null); }
+        });
+      }
+      if (this.mode === 'local') {
+        try {
+          const raw = localStorage.getItem('zhiji.meta.' + key);
+          return Promise.resolve(raw ? JSON.parse(raw) : null);
+        } catch (e) { return Promise.resolve(null); }
+      }
+      return Promise.resolve(this._memoryMeta[key] === undefined ? null : this._memoryMeta[key]);
+    },
+
+    setMeta: function (key, value) {
+      const self = this;
+      if (this.mode === 'idb') {
+        return new Promise(function (resolve, reject) {
+          try {
+            const req = self._tx('kv', 'readwrite').put(value, key);
+            req.onsuccess = function () { resolve(true); };
+            req.onerror = function () { reject(req.error || new Error('设置保存失败')); };
+          } catch (e) { reject(e); }
+        });
+      }
+      if (this.mode === 'local') {
+        try {
+          localStorage.setItem('zhiji.meta.' + key, JSON.stringify(value));
+          return Promise.resolve(true);
+        } catch (e) { return Promise.reject(e); }
+      }
+      this._memoryMeta[key] = value;
+      return Promise.resolve(true);
+    },
+
+    deleteMeta: function (key) {
+      const self = this;
+      if (this.mode === 'idb') {
+        return new Promise(function (resolve) {
+          try {
+            const req = self._tx('kv', 'readwrite').delete(key);
+            req.onsuccess = function () { resolve(true); };
+            req.onerror = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      }
+      if (this.mode === 'local') {
+        try { localStorage.removeItem('zhiji.meta.' + key); } catch (e) {}
+        return Promise.resolve(true);
+      }
+      delete this._memoryMeta[key];
       return Promise.resolve(true);
     },
 

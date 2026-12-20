@@ -26,6 +26,9 @@ window.KB = window.KB || {};
     start: async function () {
       try {
         await store.init();
+        if (KB.folder) {
+          try { await KB.folder.init(); } catch (e) { console.warn('附件文件夹初始化失败', e); }
+        }
       } catch (e) {
         console.error(e);
         document.getElementById('view').innerHTML = '<div class="empty"><h3>数据初始化失败</h3><p>' + U.esc(e.message) + '</p></div>';
@@ -147,7 +150,7 @@ window.KB = window.KB || {};
       const note = document.getElementById('storage-note');
       if (note) note.textContent = (store.mode === 'idb' ? 'IndexedDB' : store.mode === 'local' ? '浏览器存储' : '内存模式') + ' · ' + atts + ' 个附件';
       const meta = document.getElementById('foot-meta');
-      if (meta) meta.textContent = '本地优先 · ' + st.total + ' 条记录 · v1.0.1';
+      if (meta) meta.textContent = '本地优先 · ' + st.total + ' 条记录 · v1.0.2';
     },
 
     /* ---------------- shell bindings ---------------- */

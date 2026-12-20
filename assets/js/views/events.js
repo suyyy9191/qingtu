@@ -683,9 +683,18 @@ window.KB = window.KB || {};
             U.toast('正在处理「' + f.name + '」…');
             const meta = await S().saveAttachment(f);
             draft.attachments.push(meta);
+            let folderMsg = '';
+            if (KB.folder && KB.folder.hasHandle()) {
+              try {
+                await KB.folder.saveBlob(meta, f);
+                folderMsg = '，并另存到「' + KB.folder.name + '」';
+              } catch (folderErr) {
+                U.toast('附件已保存，但另存到系统文件夹失败：' + (folderErr.message || '请检查文件夹权限'), 'warn');
+              }
+            }
             renderFiles();
             bindUnfile();
-            U.toast('附件已保存到本地');
+            U.toast('附件已保存到本地' + folderMsg);
           } catch (err) {
             U.toast(err.message || '附件保存失败', 'error');
           }

@@ -80,6 +80,8 @@ window.KB = window.KB || {};
         const atts = U.sum(store.state.events, function (e) { return (e.attachments || []).length; });
         return '<div class="card set-section"><div class="card-hd"><div><h3>数据与备份</h3><p>本地优先。建议每月导出一份 JSON 备份到个人云盘。</p></div></div><div class="card-bd">' +
           '<div class="row" style="justify-content:space-between;padding:4px 0 14px;border-bottom:1px solid var(--line)"><div><div class="storage-big" id="set-storage">—</div><p class="small muted">' + (store.mode === 'idb' ? 'IndexedDB 本地数据库' : store.mode === 'local' ? '浏览器 localStorage（容量有限）' : '内存模式（刷新即丢失）') + ' · ' + atts + ' 个附件</p></div><span class="badge brand">' + store.activeEvents().length + ' 条记录' + (store.trashCount() ? ' · 回收站 ' + store.trashCount() : '') + '</span></div>' +
+          '<div class="set-row"><div class="set-label"><b>附件另存到系统文件夹</b><small id="folder-status">' + esc(KB.folder ? KB.folder.statusText() : '当前浏览器不支持文件夹另存') + '</small></div><div class="set-ctrl" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" id="data-folder-choose">选择文件夹</button><button class="btn sm" id="data-folder-export">现有附件另存</button><button class="btn sm ghost" id="data-folder-clear">断开</button></div></div>' +
+          '<div class="callout" style="margin:4px 0 10px">' + U.icon('info') + '<span>选择文件夹后，新上传的照片会<b>同时另存一份真实文件</b>到该文件夹（建议新建 <code>D:\\青途照片</code>）。浏览器里仍保留预览缓存；清理浏览器数据不会删除文件夹里的副本。应用内删除附件也不会自动删除文件夹里的文件，避免误删。</span></div>' +
           '<div class="set-row"><div class="set-label"><b>完整备份（JSON）</b><small>包含所有经历、分类、标签、目标与附件文件，可用于换设备迁移。</small></div><div class="set-ctrl"><button class="btn sm primary" id="data-json-full">' + U.icon('download', 'sm') + '导出</button></div></div>' +
           '<div class="set-row"><div class="set-label"><b>轻量备份（JSON）</b><small>仅结构化数据，不含附件，文件体积小。</small></div><div class="set-ctrl"><button class="btn sm" id="data-json">' + U.icon('download', 'sm') + '导出</button></div></div>' +
           '<div class="set-row"><div class="set-label"><b>Markdown 全库</b><small>按学期与分类整理的纯文本版本，便于长期归档与阅读。</small></div><div class="set-ctrl"><button class="btn sm" id="data-md">' + U.icon('book', 'sm') + '导出</button></div></div>' +
@@ -113,7 +115,7 @@ window.KB = window.KB || {};
           '<p class="small muted" id="ocr-status" style="margin-top:10px"></p>' +
           '</div></div>';
       }
-      return '<div class="card set-section"><div class="card-hd"><div><h3>关于青途</h3><p>QINGTU · 个人成长知识库</p></div><span class="badge outline">v1.0.1</span></div><div class="card-bd">' +
+      return '<div class="card set-section"><div class="card-hd"><div><h3>关于青途</h3><p>QINGTU · 个人成长知识库</p></div><span class="badge outline">v1.0.2</span></div><div class="card-bd">' +
         '<div class="row" style="gap:13px;margin-bottom:14px"><img src="assets/logo.png" width="58" height="58" alt="青途 logo" style="border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow-sm)"><div><b style="font-size:15px">青途 QINGTU</b><p class="small muted" style="margin-top:2px">把大学四年，长成一张看得见的图</p></div></div>' +
         '<p class="md" style="margin-bottom:14px">青途把大学四年的课程、竞赛、科研、实习、学生工作、荣誉、技能与生活收进一个本地数据库，自动生成总表、鱼骨图、能力网格、雷达图与关系网络，并支持一键导出综测、简历、评优材料。</p>' +
         '<div class="grid g2" style="gap:10px">' +
@@ -213,6 +215,75 @@ window.KB = window.KB || {};
         const total = Math.max(stateBytes + attBytes, u.usage || 0);
         const el2 = document.getElementById('set-storage');
         if (el2) el2.innerHTML = U.bytes(total) + ' <small>' + (u.quota ? ' / 可用 ' + U.bytes(u.quota) : '') + '</small>';
+      });
+      const folderStatus = el.querySelector('#folder-status');
+      const folderChoose = el.querySelector('#data-folder-choose');
+      const folderExport = el.querySelector('#data-folder-export');
+      const folderClear = el.querySelector('#data-folder-clear');
+      const attachmentCount = U.sum(S().state.events, function (e) { return (e.attachments || []).length; });
+      const refreshFolderUI = function () {
+        const available = !!(KB.folder && KB.folder.isAvailable());
+        const hasHandle = !!(KB.folder && KB.folder.hasHandle());
+        if (folderStatus) folderStatus.textContent = KB.folder ? KB.folder.statusText() : '当前浏览器不支持文件夹另存';
+        if (folderChoose) {
+          folderChoose.textContent = hasHandle ? '重新选择文件夹' : '选择文件夹';
+          folderChoose.disabled = !available;
+        }
+        if (folderExport) folderExport.disabled = !available || !hasHandle || !attachmentCount;
+        if (folderClear) folderClear.disabled = !available || !hasHandle;
+      };
+      const runFolderExport = async function () {
+        if (!KB.folder || !KB.folder.hasHandle()) {
+          U.toast('请先选择附件文件夹', 'warn');
+          return;
+        }
+        folderExport.disabled = true;
+        folderChoose.disabled = true;
+        folderExport.textContent = '另存中…';
+        try {
+          const res = await KB.folder.exportAll(function (done, total) {
+            folderExport.textContent = '另存中 ' + done + '/' + total;
+          });
+          if (!res.total) U.toast('当前没有需要另存的附件');
+          else if (res.fail) U.toast('另存完成：成功 ' + res.ok + ' 个，失败 ' + res.fail + ' 个', 'warn');
+          else U.toast('已另存 ' + res.ok + ' 个附件到「' + KB.folder.name + '」');
+        } catch (e) {
+          U.toast('另存失败：' + (e.message || '请重新选择文件夹'), 'error');
+        } finally {
+          folderExport.textContent = '现有附件另存';
+          folderExport.disabled = false;
+          folderChoose.disabled = false;
+          refreshFolderUI();
+        }
+      };
+      refreshFolderUI();
+      if (KB.folder) KB.folder.refreshPermission().then(refreshFolderUI);
+      if (folderChoose) folderChoose.addEventListener('click', async function () {
+        if (!KB.folder) return;
+        try {
+          const name = await KB.folder.choose();
+          refreshFolderUI();
+          U.toast('已连接附件文件夹：' + name);
+          if (attachmentCount) {
+            const ok = await U.confirm({
+              title: '把现有附件也另存一份？',
+              message: '当前有 ' + attachmentCount + ' 个附件。可以把它们复制一份到「' + name + '」，之后清理浏览器数据也不会丢。',
+              confirmText: '开始另存'
+            });
+            if (ok) await runFolderExport();
+          }
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+          U.toast('选择文件夹失败：' + (e.message || '请重试'), 'error');
+        }
+        refreshFolderUI();
+      });
+      if (folderExport) folderExport.addEventListener('click', runFolderExport);
+      if (folderClear) folderClear.addEventListener('click', async function () {
+        if (!KB.folder) return;
+        await KB.folder.disconnect();
+        refreshFolderUI();
+        U.toast('已断开文件夹，系统里的文件不会被删除');
       });
       el.querySelector('#data-json-full').addEventListener('click', async function () {
         U.toast('正在打包附件…');
