@@ -109,7 +109,68 @@ window.KB = window.KB || {};
       return '已选择：' + this.name + '，但权限不可用，请重新选择文件夹';
     },
 
-    fileName: function (att) {
+    eventContext: function (ev) {
+      const cat = KB.store && KB.store.category ? KB.store.category(ev.categoryId) : null;
+      return {
+        date: ev.date || '',
+        title: ev.title || '',
+        category: cat ? cat.name : '',
+        level: (ev.fields && ev.fields.level) || '',
+        issuer: (ev.fields && ev.fields.issuer) || ''
+      };
+    },
+
+    fileName: function (att, context) {
+      const ctx = context || {};
+      const original = String((att && att.name) || '附件');
+      const extMatch = original.match(/(\.[a-zA-Z0-9]{1,8})$/);
+      const ext = extMatch ? extMatch[1] : '';
+      const originalStem = original.slice(0, original.length - ext.length);
+      const clean = function (value) {
+        return String(value || '')
+          .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+          .replace(/\s+/g, ' ')
+          .replace(/_+/g, '_')
+          .replace(/^[_\s]+|[_\s]+$/g, '')
+          .trim();
+      };
+      const date = String(ctx.date || '').match(/^\d{4}-\d{2}-\d{2}/) ? String(ctx.date).slice(0, 10) : '';
+      const title = clean(ctx.title);
+      const category = clean(ctx.category);
+      const level = clean(ctx.level);
+      const issuer = clean(ctx.issuer);
+      const parts = [];
+      if (date) parts.push(date);
+      if (title) {
+        parts.push(title);
+        if (level && title.indexOf(level) < 0) parts.push(level);
+        if (category && title.indexOf(category) < 0) parts.push(category);
+        if (issuer && title.indexOf(issuer) < 0) parts.push(issuer);
+      } else {
+        if (category) parts.push(category);
+        if (level) parts.push(level);
+        if (issuer) parts.push(issuer);
+      }
+      if (originalStem && originalStem !== title && originalStem !== category) {
+        parts.push(clean(originalStem));
+      }
+      const uniqueParts = [];
+      parts.forEach(function (part) {
+        if (part && uniqueParts.indexOf(part) < 0) uniqueParts.push(part);
+      });
+      let base = uniqueParts.join('_') || '附件';
+      base = base.replace(/\s*_\s*/g, '_').replace(/\s+/g, ' ').trim();
+      const limit = 200 - ext.length;
+      if (base.length > limit) base = base.slice(0, limit).replace(/[_\s-]+$/, '');
+      return (base || '附件') + ext;
+    },
+
+    shortId: function (id) {
+      const raw = String(id || '').replace(/[^a-zA-Z0-9]/g, '');
+      return raw.slice(-6) || 'file';
+    },
+
+    legacyName: function (att) {
       let name = String((att && att.name) || '附件').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
       if (!name) name = '附件';
       if (name.length > 100) {
@@ -117,6 +178,31 @@ window.KB = window.KB || {};
         name = name.slice(0, 100 - ext.length) + ext;
       }
       return String((att && att.id) || 'file') + '-' + name;
+    },
+
+    exists: async function (name) {
+      try {
+        await this.handle.getFileHandle(name);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+
+    resolveName: async function (desired, att, current) {
+      if (current === desired) return desired;
+      if (!(await this.exists(desired))) return desired;
+      const extMatch = desired.match(/(\.[a-zA-Z0-9]{1,8})$/);
+      const ext = extMatch ? extMatch[1] : '';
+      const stem = desired.slice(0, desired.length - ext.length);
+      const suffix = '-' + this.shortId(att && att.id);
+      let candidate = stem + suffix + ext;
+      let n = 2;
+      while (await this.exists(candidate)) {
+        candidate = stem + suffix + '-' + n + ext;
+        n++;
+      }
+      return candidate;
     },
 
     recordBlob: async function (rec) {
@@ -129,27 +215,51 @@ window.KB = window.KB || {};
       throw new Error('附件内容为空');
     },
 
-    saveBlob: async function (att, blob) {
+    saveBlob: async function (att, blob, context) {
       if (!this.handle) throw new Error('还没有选择附件文件夹');
-      if (!blob) throw new Error('附件内容为空');
       if (!(await this.ensurePermission())) {
         throw new Error('附件文件夹权限不可用，请在「设置 → 数据与备份」中重新选择文件夹');
       }
-      const name = this.fileName(att);
+
+      const desired = this.fileName(att, context);
+      let previousName = att && att.systemName ? att.systemName : '';
+      let sourceBlob = blob;
+      let previousFile = null;
+      if (!previousName && att) {
+        const legacy = this.legacyName(att);
+        if (legacy && await this.exists(legacy)) previousName = legacy;
+      }
+      if (previousName) {
+        try {
+          const oldHandle = await this.handle.getFileHandle(previousName);
+          previousFile = await oldHandle.getFile();
+          if (previousFile) sourceBlob = previousFile;
+        } catch (e) {
+          previousFile = null;
+        }
+      }
+      if (!sourceBlob) throw new Error('附件内容为空');
+
+      const name = await this.resolveName(desired, att, previousName);
       const fileHandle = await this.handle.getFileHandle(name, { create: true });
       const writable = await fileHandle.createWritable();
       try {
-        await writable.write(blob);
+        await writable.write(sourceBlob);
       } finally {
         await writable.close();
       }
+
+      if (previousName && previousName !== name) {
+        try { await this.handle.removeEntry(previousName); } catch (e) {}
+      }
+      if (att) att.systemName = name;
       return name;
     },
 
-    saveAttachmentById: async function (att) {
+    saveAttachmentById: async function (att, context) {
       const rec = await KB.db.getFile(att.id);
       const blob = await this.recordBlob(rec);
-      return this.saveBlob(att, blob);
+      return this.saveBlob(att, blob, context);
     },
 
     exportAll: async function (onProgress) {
@@ -161,21 +271,25 @@ window.KB = window.KB || {};
       const list = [];
       (KB.store.state.events || []).forEach(function (ev) {
         (ev.attachments || []).forEach(function (att) {
-          if (!seen[att.id]) { seen[att.id] = true; list.push(att); }
+          if (!seen[att.id]) {
+            seen[att.id] = true;
+            list.push({ att: att, context: folder.eventContext(ev) });
+          }
         });
       });
       let ok = 0;
       let fail = 0;
       for (let i = 0; i < list.length; i++) {
         try {
-          await this.saveAttachmentById(list[i]);
+          await this.saveAttachmentById(list[i].att, list[i].context);
           ok++;
         } catch (e) {
           fail++;
-          console.warn('另存附件失败', list[i], e);
+          console.warn('另存附件失败', list[i].att, e);
         }
         if (onProgress) onProgress(i + 1, list.length);
       }
+      if (ok && KB.store && KB.store.save) KB.store.save();
       return { ok: ok, fail: fail, total: list.length };
     }
   };

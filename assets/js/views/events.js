@@ -686,7 +686,14 @@ window.KB = window.KB || {};
             let folderMsg = '';
             if (KB.folder && KB.folder.hasHandle()) {
               try {
-                await KB.folder.saveBlob(meta, f);
+                const cat = S().category(draft.categoryId) || {};
+                await KB.folder.saveBlob(meta, f, {
+                  date: draft.date,
+                  title: draft.title,
+                  category: cat.name || '',
+                  level: (draft.fields && draft.fields.level) || '',
+                  issuer: (draft.fields && draft.fields.issuer) || ''
+                });
                 folderMsg = '，并另存到「' + KB.folder.name + '」';
               } catch (folderErr) {
                 U.toast('附件已保存，但另存到系统文件夹失败：' + (folderErr.message || '请检查文件夹权限'), 'warn');
