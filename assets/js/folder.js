@@ -262,6 +262,32 @@ window.KB = window.KB || {};
       return this.saveBlob(att, blob, context);
     },
 
+    refreshEvent: async function (eventId) {
+      if (!this.handle) return { renamed: 0, skipped: true };
+      const permission = await this.refreshPermission();
+      if (permission !== 'granted') return { renamed: 0, skipped: true, needPermission: true };
+      const ev = KB.store && KB.store.event ? KB.store.event(eventId) : null;
+      if (!ev) return { renamed: 0, skipped: true };
+      const context = this.eventContext(ev);
+      let renamed = 0;
+      let failed = 0;
+      const attachments = ev.attachments || [];
+      for (let i = 0; i < attachments.length; i++) {
+        const att = attachments[i];
+        if (!att.systemName) continue;
+        const desired = this.fileName(att, context);
+        if (desired === att.systemName) continue;
+        try {
+          await this.saveBlob(att, null, context);
+          renamed++;
+        } catch (e) {
+          failed++;
+        }
+      }
+      if (renamed && KB.store && KB.store.save) KB.store.save();
+      return { renamed: renamed, failed: failed };
+    },
+
     exportAll: async function (onProgress) {
       if (!this.handle) throw new Error('还没有选择附件文件夹');
       if (!(await this.ensurePermission())) {

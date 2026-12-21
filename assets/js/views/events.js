@@ -736,6 +736,7 @@ window.KB = window.KB || {};
             abilities: draft.abilities
           });
           syncLinks(existing.id, draft.links);
+          if (KB.folder && KB.folder.hasHandle()) KB.folder.refreshEvent(existing.id).catch(function () {});
           removedFiles.forEach(function (id) { KB.db.deleteFile(id); });
           drawer.close();
           KB.app.refresh(true);
@@ -747,6 +748,7 @@ window.KB = window.KB || {};
             abilities: draft.abilities
           });
           syncLinks(ev.id, draft.links || []);
+          if (KB.folder && KB.folder.hasHandle()) KB.folder.refreshEvent(ev.id).catch(function () {});
           drawer.close();
           KB.app.refresh(true);
           U.toast('经历已收进知识库');

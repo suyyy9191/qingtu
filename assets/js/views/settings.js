@@ -115,7 +115,7 @@ window.KB = window.KB || {};
           '<p class="small muted" id="ocr-status" style="margin-top:10px"></p>' +
           '</div></div>';
       }
-      return '<div class="card set-section"><div class="card-hd"><div><h3>关于青途</h3><p>QINGTU · 个人成长知识库</p></div><span class="badge outline">v1.0.3</span></div><div class="card-bd">' +
+      return '<div class="card set-section"><div class="card-hd"><div><h3>关于青途</h3><p>QINGTU · 个人成长知识库</p></div><span class="badge outline">v1.0.4</span></div><div class="card-bd">' +
         '<div class="row" style="gap:13px;margin-bottom:14px"><img src="assets/logo.png" width="58" height="58" alt="青途 logo" style="border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow-sm)"><div><b style="font-size:15px">青途 QINGTU</b><p class="small muted" style="margin-top:2px">把大学四年，长成一张看得见的图</p></div></div>' +
         '<p class="md" style="margin-bottom:14px">青途把大学四年的课程、竞赛、科研、实习、学生工作、荣誉、技能与生活收进一个本地数据库，自动生成总表、鱼骨图、能力网格、雷达图与关系网络，并支持一键导出综测、简历、评优材料。</p>' +
         '<div class="grid g2" style="gap:10px">' +

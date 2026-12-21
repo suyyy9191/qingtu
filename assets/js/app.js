@@ -150,7 +150,7 @@ window.KB = window.KB || {};
       const note = document.getElementById('storage-note');
       if (note) note.textContent = (store.mode === 'idb' ? 'IndexedDB' : store.mode === 'local' ? '浏览器存储' : '内存模式') + ' · ' + atts + ' 个附件';
       const meta = document.getElementById('foot-meta');
-      if (meta) meta.textContent = '本地优先 · ' + st.total + ' 条记录 · v1.0.3';
+      if (meta) meta.textContent = '本地优先 · ' + st.total + ' 条记录 · v1.0.4';
     },
 
     /* ---------------- shell bindings ---------------- */
